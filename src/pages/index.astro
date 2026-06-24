@@ -1,17 +1,206 @@
 ---
+import "../styles/sudoku.css";
 
+const cells = Array.from({ length: 81 }, (_, i) => ({
+  i,
+  r: Math.floor(i / 9),
+  c: i % 9,
+}));
+const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 ---
 
+<!doctype html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A smooth, modern Sudoku game with difficulties, pencil notes, and hints that teach you the logic."
+    />
+    <title>Sudoku</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      // No-flash theme.
+      (function () {
+        const t = localStorage.getItem("sudoku-theme");
+        const dark =
+          t === "dark" ||
+          (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) document.documentElement.classList.add("dark");
+      })();
+    </script>
+  </head>
+  <body>
+    <main class="app">
+      <section class="hero">
+        <div class="hero-stats">
+          <div class="hstat">
+            <span class="hstat-label">Difficulty</span>
+            <span class="hstat-val"><span id="diff-dot" class="dot"></span><span id="difficulty">Medium</span></span>
+          </div>
+          <div class="hstat">
+            <span class="hstat-label">Mistakes</span>
+            <span class="hstat-val" id="mistakes">0</span>
+          </div>
+          <div class="hstat">
+            <span class="hstat-label">Time</span>
+            <span class="hstat-val" id="timer">0:00</span>
+          </div>
+        </div>
+        <div class="hero-right">
+          <div class="hero-score">
+            <div class="score-block">
+              <span class="score-label">Score</span>
+              <span id="score" class="score-value">0</span>
+            </div>
+            <div class="streak-block">
+              <span id="streak" class="streak">x1</span>
+              <span class="best-label">Best <b id="best">0</b></span>
+            </div>
+          </div>
+          <button id="theme-btn" class="icon-btn" type="button" aria-label="Toggle theme">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <div class="layout">
+        <div class="board-col">
+      <div id="board-wrap" class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="Sudoku board">
+          {
+            cells.map((cell) => (
+              <button
+                type="button"
+                class="cell"
+                role="gridcell"
+                data-i={cell.i}
+                data-row={cell.r}
+                data-col={cell.c}
+                aria-label={`Row ${cell.r + 1}, column ${cell.c + 1}`}
+              >
+                <span class="value"></span>
+              </button>
+            ))
+          }
+        </div>
+        <div class="veil">Paused</div>
+      </div>
+
+      <div id="hint-banner" class="hint-banner">
+        <div class="h-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
+        </div>
+        <div class="h-body">
+          <div class="h-title" id="hint-title">Hint</div>
+          <div id="hint-text"></div>
+          <div class="h-actions">
+            <button id="hint-apply" class="action" style="flex-direction:row;gap:.4rem;padding:.4rem .7rem">Place it</button>
+            <button id="hint-dismiss" class="action" style="flex-direction:row;gap:.4rem;padding:.4rem .7rem">Dismiss</button>
+          </div>
+        </div>
+      </div>
+        </div>
+
+        <aside class="side-col">
+      <div class="pad" id="pad">
+        {
+          nums.map((n) => (
+            <button type="button" class="num" data-num={n}>
+              {n}
+            </button>
+          ))
+        }
+      </div>
+
+      <!-- Primary play actions -->
+      <div class="actions">
+        <button id="undo" class="action" type="button" title="Undo (Ctrl+Z)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/></svg>
+          Undo
+        </button>
+        <button id="erase" class="action" type="button" title="Erase (Backspace)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h10M5 13l6-6 7 7-5 5H8z"/></svg>
+          Erase
+        </button>
+        <button id="notes" class="action toggle" type="button" role="switch" aria-checked="false" title="Pencil-mark candidates (N)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          Notes <span class="badge" id="notes-state">Off</span>
+        </button>
+        <button id="hint" class="action" type="button" title="Reveal the next logical step (H)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>
+          Hint
+        </button>
+      </div>
+
+      <!-- Secondary controls -->
+      <div class="actions">
+        <button id="redo" class="action" type="button" title="Redo (Ctrl+Y)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M21 13a9 9 0 1 1-3-7.7L21 8"/></svg>
+          Redo
+        </button>
+        <button id="check" class="action" type="button" title="Check for mistakes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>
+          Check
+        </button>
+        <button id="learn" class="action toggle" type="button" role="switch" aria-checked="false" title="Highlight matching numbers & row/column/box (L)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1 2.7 2.5 6 2.5s6-1.5 6-2.5v-5"/></svg>
+          Assist <span class="badge" id="learn-state">Off</span>
+        </button>
+        <button id="pause" class="action toggle" type="button" title="Pause the timer (Space)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>
+          Pause
+        </button>
+      </div>
+
+      <div class="primary-row">
+        <button id="new-game" class="btn" type="button">New Game</button>
+      </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- New game modal -->
+    <div id="new-overlay" class="overlay">
+      <div class="modal">
+        <h2>New game</h2>
+        <p>Pick a difficulty. Every puzzle is generated fresh with a guaranteed unique solution.</p>
+        <div class="diff-grid">
+          <button class="diff-opt" data-diff="easy"><span>Easy</span><small>~44 clues</small></button>
+          <button class="diff-opt" data-diff="medium"><span>Medium</span><small>~36 clues</small></button>
+          <button class="diff-opt" data-diff="hard"><span>Hard</span><small>~30 clues</small></button>
+          <button class="diff-opt" data-diff="expert"><span>Expert</span><small>~26 clues</small></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Win modal -->
+    <div id="win-overlay" class="overlay win">
+      <div class="modal">
+        <div class="big">Solved! 🎉</div>
+        <div class="win-score">Score <b id="win-score">0</b> &middot; Best <b id="win-best">0</b></div>
+        <p id="win-sub">Nicely done.</p>
+        <div class="win-stats">
+          <div class="win-stat"><b id="win-time">0:00</b><span>Time</span></div>
+          <div class="win-stat"><b id="win-mistakes">0</b><span>Mistakes</span></div>
+          <div class="win-stat"><b id="win-hints">0</b><span>Hints</span></div>
+        </div>
+        <button id="win-new" class="btn" type="button">Play again</button>
+      </div>
+    </div>
+
+    <div id="confetti" class="confetti hidden"></div>
+
+    <script>
+      import { initGame } from "../lib/game.js";
+      initGame();
+    </script>
+  </body>
 </html>
